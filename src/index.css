@@ -1,0 +1,9 @@
+/* Removes Vite's default constraints so the game fills the entire monitor */
+body, html, #root {
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background-color: #000;
+}

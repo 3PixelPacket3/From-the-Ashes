@@ -1,0 +1,38 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // 1. Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Cross-service read: Checks the user's role in Firestore before granting Storage access
+    function hasRole(role) {
+      return isAuthenticated() && 
+             firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == role;
+    }
+
+    // 2. Game Assets & Content Packs (Public Read, Admin Write)
+    // Used for map thumbnails, custom faction icons, and official game content
+    match /game_assets/{allPaths=**} {
+      allow read: if true;
+      allow write: if hasRole('superadmin') || hasRole('admin') || hasRole('designer');
+    }
+
+    // 3. User Avatars & Profile Images (Public Read, Owner Write)
+    match /users/{userId}/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isAuthenticated() && request.auth.uid == userId
+                            && request.resource.size < 5 * 1024 * 1024 // Max 5MB
+                            && request.resource.contentType.matches('image/.*');
+      allow delete: if isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // 4. Large Save Files / Match Data (Private Read, Private Write)
+    // Used if a late-game save file exceeds Firestore's 1MB document limit
+    match /save_games/{userId}/{matchId}/{allPaths=**} {
+      allow read, write: if isAuthenticated() && request.auth.uid == userId;
+    }
+  }
+}
